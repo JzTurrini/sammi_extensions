@@ -172,48 +172,48 @@ I will update this extension with more utilities in the future.
 [insert_command]
 SAMMI.extCommand("Clear Invisible Caracteres from String", 4720640, 80, {
   string: ["String", 0, ""],
-  saveAs: ["Save Variable As", 14, ""],
+  saveAs: ["Save Variable As", 37, ""],
 });
 
 SAMMI.extCommand("Convert Seconds to Readable Time", 4720640, 52, {
   seconds: ["Value in Seconds", 15, ""],
   language: ["Language", 19, "en", null, ["en", "pt", "fr"]],
   sufix: ["Sufix to the Time (i.e.: ago)", 14, ""],
-  saveAs: ["Save Variable As", 14, ""],
+  saveAs: ["Save Variable As", 37, ""],
 });
 
 SAMMI.extCommand("Friendly Short Number", 4720640, 52, {
   number: ["Number (e.g. 1500 = 1.5k)", 15, ""],
-  saveAs: ["Save Variable As", 14, ""],
+  saveAs: ["Save Variable As", 37, ""],
 });
 
 SAMMI.extCommand("Convert Seconds to DHMS", 4720640, 52, {
   seconds: ["Value in Seconds", 15, ""],
   outputFormat: ["Output Format", 19, "DHMS", null, ["DHMS", "Only Numbers"]],
-  saveAs: ["Save Variable As", 14, ""],
+  saveAs: ["Save Variable As", 37, ""],
 });
 
 SAMMI.extCommand("Convert Color to OBS Format", 4720640, 52, {
   colour: ["Pick the Color", 17, 3355443],
-  saveAs: ["Save Variable As", 14, ""],
+  saveAs: ["Save Variable As", 37, ""],
 });
 
 SAMMI.extCommand("Regex Return from String", 4720640, 80, {
   string: ["String", 0, ""],
   regex: ["Regular Expression (Don't include the // around)", 14, ""],
-  saveAs: ["Save Variable As", 14, ""],
+  saveAs: ["Save Variable As", 37, ""],
 });
 
 SAMMI.extCommand("Regular Expression", 4720640, 80, {
   input: ["Regular Expression (Don't include the // around)", 14, ""],
   string: ["String", 14, ""],
   mode: ["Mode", 19, "Success", null, ["Success", "Match"]],
-  output: ["Save Variable As", 14, ""],
+  output: ["Save Variable As", 37, ""],
 });
 
 SAMMI.extCommand("String Split Lines to Array", 4720640, 80, {
   string: ["String", 0, ""],
-  saveAs: ["Save Variable As", 14, ""],
+  saveAs: ["Save Variable As", 37, ""],
 });
 
 SAMMI.extCommand("Convert Number to Currency Format", 4720640, 52, {
@@ -223,14 +223,14 @@ SAMMI.extCommand("Convert Number to Currency Format", 4720640, 52, {
   rounding: ["Rounding", 19, "Round Half", null, ["Round Up", "Round Half", "Round Down"]],
   prefix: ["Prefix", 14, ""],
   suffix: ["Suffix", 14, ""],
-  saveAs: ["Save Variable As", 14, ""],
+  saveAs: ["Save Variable As", 37, ""],
 });
 
 SAMMI.extCommand("Friendly Date/Time", 4720640, 52, {
 	seconds: ["Value in Seconds", 14, ""],
   sufix: ["Sufix to the Time (i.e.: ago)", 14, ""],
   language: ["Language", 19, "en", null, ["en", "pt-br"]],
-	saveAs: ["Save Variable As", 14, ""]
+	saveAs: ["Save Variable As", 37, ""]
 });
 
 SAMMI.extCommand("Football Grid", 4720640, 52, {
@@ -240,7 +240,13 @@ SAMMI.extCommand("Football Grid", 4720640, 52, {
   xStart: ["Starting X Position", 14, ""],
   yStart: ["Starting Y Position", 14, ""],
   direction: ["Direction", 19, "top-down", null, ["top-down", "bottom-up"]],
-	saveAs: ["Save Variable As", 14, ""]
+	saveAs: ["Save Variable As", 37, ""]
+});
+
+SAMMI.extCommand("Array Join", 4720640, 52, {
+	array: ["Array Name", 14, ""],
+  separator: ["Separator", 14, ", "],
+	saveAs: ["Save Variable As", 37, ""]
 });
 
 // Calling the main function.
@@ -387,6 +393,25 @@ function generalUtilities() {
     }
   });
 
+  sammiclient.on("Array Join", async (response) => {
+    const data = response.Data;
+    let array = await SAMMI.getVariable(data.array, data.FromButton).then(
+      (response) => {
+        return response.value;
+      }
+    );
+    if (!Array.isArray(array)) {
+      SAMMI.alert(`Variable ${data.array} either doesn't exist or is not an Array (button ${data.FromButton})`);
+      return;
+    } else if (data.separator === "" || !data.saveAs) {
+      SAMMI.alert(
+        `One or more boxes in "Array Join" are empty/undefined (button ${data.FromButton})`
+      );
+    } else {
+      const output = await genUtilsImplodeArray(array, data.separator);
+      SAMMI.setVariable(data.saveAs, output, data.FromButton, data.instanceId);
+    }
+  });
 }
 
 /*********************/
@@ -671,7 +696,7 @@ function genUtilRemoveRegexFromString(regex, string) {
  * @returns {number|Array<Array<string>>} 1/0 for "Success",
  *          array of match arrays for "Match".
  */
-function checkRegex(regex, string, mode) {
+function genUtilCheckRegex(regex, string, mode) {
   const pattern = new RegExp(regex, "g");
 
   if (mode === "Success") {
@@ -885,6 +910,15 @@ function genUtilsCalcFootballGrid(formation, width, height, xStart, yStart, dire
   });
 
   return result;
+}
+
+/** Joins the elements of an array into a single string, separated by a specified delimiter.
+ * @param {Array} array - The array to join.
+ * @param {string} separator - The delimiter to use.
+ * @returns {string} The joined string.
+ */
+function genUtilsImplodeArray(array, separator = ",") {
+    return array.join(separator);
 }
 
 [insert_over]

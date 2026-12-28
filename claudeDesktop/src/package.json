@@ -1,0 +1,12 @@
+{
+  "name": "sammi-control",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild index.js --bundle --platform=node --target=node18 --format=esm --outfile=build/server/index.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" && node -e \"require('fs').copyFileSync('manifest.json','build/manifest.json')\" && mcpb pack build ../sammi-control.mcpb"
+  },
+  "dependencies": { "@modelcontextprotocol/sdk": "1.32.3", "zod": "4.6.7" },
+  "devDependencies": { "@anthropic-ai/mcpb": "2.1.2", "esbuild": "^0.25.0" }
+}

@@ -1,0 +1,30 @@
+{
+  "manifest_version": "0.3",
+  "name": "sammi-control",
+  "display_name": "SAMMI Control",
+  "version": "0.1.0",
+  "description": "Control SAMMI Core from your chats: press buttons, change variables and turn decks on or off.",
+  "long_description": "Connects to the local API of SAMMI Core on this computer. In SAMMI Core, turn on **Open Local API Server** in the settings.\n\nTo let it find buttons by name, also install the Claude extension in SAMMI Bridge.\n\nUnofficial. Not made by Anthropic or SAMMI Solutions.",
+  "author": { "name": "JzTurrini", "url": "https://github.com/JzTurrini" },
+  "repository": { "type": "git", "url": "https://github.com/JzTurrini/sammi_extensions.git" },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.mjs"],
+      "env": {
+        "SAMMI_PORT": "${user_config.port}",
+        "SAMMI_PASSWORD": "${user_config.password}"
+      }
+    }
+  },
+  "tools_generated": true,
+  "keywords": ["sammi", "streaming", "obs", "twitch"],
+  "license": "MIT",
+  "compatibility": { "platforms": ["win32"], "runtimes": { "node": ">=18.0.0" } },
+  "user_config": {
+    "port": { "type": "number", "title": "SAMMI API port", "description": "Keep 9450 unless you changed it in SAMMI.", "default": 9450, "min": 1, "max": 65535, "required": false },
+    "password": { "type": "string", "title": "SAMMI API password", "description": "Only if you set a password for the local API in SAMMI Core.", "sensitive": true, "required": false }
+  }
+}
