@@ -1,0 +1,7 @@
+bin/
+obj/
+*.user
+
+# Personal settings, created on each computer
+SammiBridgeEvolution/config.json
+SAMMI Voz BR/microfone.txt

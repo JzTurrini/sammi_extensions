@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Voice Logs</title>
+<style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; padding: 20px; box-sizing: border-box; height: 100vh; display: flex; flex-direction: column; font: 16px "Segoe UI", sans-serif; background: light-dark(#f9f9f9, #202020); color: light-dark(#1a1a1a, #f0f0f0); }
+    .bar { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; margin: 12px 0; }
+    .scroll { flex: 1; overflow: auto; }
+    button { font: inherit; padding: 4px 14px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(128,128,128,0.35); }
+    th { position: sticky; top: 0; background: light-dark(#f9f9f9, #202020); }
+    td:last-child { border-left: 4px solid transparent; }
+    .sent td:last-child { border-left-color: #2e9e5b; }
+    .low td:last-child { border-left-color: #c98a00; }
+    .error td:last-child { border-left-color: #d13438; }
+    .none td { opacity: 0.75; }
+    .hideNone .none { display: none; }
+</style>
+</head>
+<body>
+    <strong id="status" role="status"></strong>
+    <div class="bar">
+        <label><input type="checkbox" id="showNone" checked> Mostrar falas que não combinaram com nenhuma frase</label>
+        <button type="button" id="clear">Limpar</button>
+    </div>
+    <div class="scroll">
+        <table>
+            <thead><tr><th>Hora</th><th>Frase reconhecida</th><th>Confiança</th><th>Resultado</th></tr></thead>
+            <tbody id="rows"></tbody>
+        </table>
+    </div>
+    <p>O reconhecedor compara sua fala com a lista de frases, sem transcrever. Quando nada combina, aparece a frase mais parecida, e não o que você disse.</p>
+    <script>
+        const webview = window.chrome.webview;
+        const rows = document.getElementById('rows');
+        const showNone = document.getElementById('showNone');
+
+        function describe(entry) {
+            const buttons = [].concat(entry.buttons || []).join(', ');
+            switch (entry.result) {
+                case 'sent': return 'Enviado ao SAMMI' + (buttons ? ' → ' + buttons : ' (nenhum botão legível tem esta frase)');
+                case 'low': return `Ignorado: abaixo do mínimo de ${entry.minimum}%`;
+                case 'none': return 'Não combinou com nenhuma frase';
+                default: return 'Falha ao enviar ao SAMMI: ' + entry.error;
+            }
+        }
+
+        function addRow(entry) {
+            const row = rows.insertRow(0);
+            row.className = entry.result;
+            const phrase = entry.result === 'none' ? `(mais parecida: ${entry.phrase})` : entry.phrase;
+            [entry.time, phrase, entry.confidence + '%', describe(entry)].forEach((text) => {
+                row.insertCell().textContent = text;
+            });
+            if (rows.rows.length > 200) rows.deleteRow(200);
+        }
+
+        webview.addEventListener('message', ({ data }) => {
+            if (data.action === 'voiceStatus') document.getElementById('status').textContent = data.text;
+            if (data.action === 'voiceLog') addRow(data);
+        });
+        showNone.addEventListener('change', () => document.body.classList.toggle('hideNone', !showNone.checked));
+        document.getElementById('clear').addEventListener('click', () => {
+            rows.replaceChildren();
+            webview.postMessage('clear');
+        });
+        // After load: an answer sent while the page is still loading can be lost
+        window.addEventListener('load', () => webview.postMessage('ready'));
+    </script>
+</body>
+</html>

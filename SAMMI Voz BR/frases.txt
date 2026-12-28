@@ -1,0 +1,2 @@
+# Frases extras, uma por linha. So use para botoes em decks criptografados;
+# os botoes com gatilho SAMMI Voice dos outros decks entram sozinhos.

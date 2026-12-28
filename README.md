@@ -11,6 +11,74 @@ Consider supporting this work following my social pages:
 
 All Extensions and Decks Available here are Free to Use. If you want to donate anything to support me, you can use this link here: https://streamlabs.com/jzturrini348/tip
 
+## Sammi Bridge Evolution
+
+A Windows program that opens your SAMMI Bridge in its own window, so you don't need to keep a browser tab open during your stream. It stays in the system tray and adds:
+
+- **Text to speech:** gives extensions access to the voices installed on Windows (SAPI5).
+- **Voice control (optional, Brazilian Portuguese only):** say a phrase and SAMMI presses the button.
+- **Voice Logs:** a window with each phrase recognized, the confidence and what was done with it.
+
+### Requirements
+
+- Windows 10 or 11 (64-bit) and SAMMI Core.
+- [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), only to build the program.
+- [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/). Windows 11 usually already has it.
+
+### Install
+
+1. Download this repository (**Code > Download ZIP**) and extract it.
+2. Open a terminal in the `SammiBridgeEvolution` folder and run:
+
+    ```powershell
+    dotnet publish -c Release -r win-x64 --self-contained true -o C:\SammiBridgeEvolution
+    ```
+
+3. Close the Bridge in your browser, so you don't have two running at the same time.
+4. Open `C:\SammiBridgeEvolution\SammiBridgeEvolution.exe`.
+5. The first time, choose the `bridge.html` file, inside the `bridge` folder of your SAMMI Core. The program remembers it.
+
+To start it from a Stream Deck, use the **Open** action with the path of the `.exe`.
+
+### Changing the Bridge folder
+
+The folder is saved in `config.json`, next to the `.exe`. Edit it, or delete the file to be asked again. Use `/` or `\\` in the path, never a single `\`:
+
+```json
+{ "sammiPath": "C:/SAMMI Core/bridge" }
+```
+
+### Tray menu
+
+Closing the window only hides it. Right-click the icon near the clock to see:
+
+- **Show Fullscreen** / **Hide to Tray**
+- **Voice Control:** turns voice control on or off. It is always on when the program starts.
+- **Microphone:** the microphone used for voice control.
+- **Voice Logs:** opens the log window.
+- **Exit:** closes the program for real.
+
+### Voice control (Brazilian Portuguese)
+
+It replaces the SAMMI Voice app, so don't run both. The rest of the program works without it.
+
+1. Install these three packages from Microsoft, in this order:
+    1. [Speech Platform Runtime 11](https://www.microsoft.com/en-us/download/details.aspx?id=27225): the page has two files with the same name. Use the one that installs the **x64** version.
+    2. [Speech Platform SDK 11](https://www.microsoft.com/en-us/download/details.aspx?id=27226): `x64_MicrosoftSpeechPlatformSDK.msi`
+    3. [Runtime Languages 11](https://www.microsoft.com/en-us/download/details.aspx?id=27224): `MSSpeech_SR_pt-BR_TELE.msi`
+2. Copy the `SAMMI Voz BR` folder from this repository into your SAMMI Core folder, next to the `bridge` folder.
+3. In SAMMI Core, keep the local API server on. The default port is 9450. If you use another port or a password, set the same values in the SAMMI Voice app settings, because they are read from there.
+4. Open Sammi Bridge Evolution and choose your microphone in the tray menu.
+5. In SAMMI, add a **SAMMI Voice** trigger with your phrase to a button and save the deck. New phrases work in a few seconds, without restarting.
+
+Tips:
+
+- Use phrases with 2 or 3 words and make a short pause before and after them. A phrase in the middle of a sentence is usually missed.
+- A button can have several SAMMI Voice triggers, one for each variation of the phrase.
+- Wildcards (`*`) are not supported.
+- Phrases with less than 60% confidence are ignored. Voice Logs shows the confidence of each one.
+- Encrypted decks can't be read. For buttons in them, also write the phrase in `SAMMI Voz BR\frases.txt`.
+
 ## General Utilities
 
 - **Clear Invisible Characters from String**
