@@ -131,5 +131,63 @@ If you find any bug or want to ask for a new feature/change, please open a ticke
 
 ## Casterlabs Caffeinated
 
-- It will look for an Websocket to connect and receive requests from Casterlabs Caffeinated. For this to work you will need to add the plugin on Casterlabs (also available on this repo) to create the server.
-- Casterlabs Website: https://casterlabs.co/
+Triggers SAMMI buttons from [Casterlabs Caffeinated](https://casterlabs.co/) chat commands and messages. This is useful for platforms such as TikTok.
+
+It has two parts: a plugin that runs a WebSocket server inside Casterlabs, and a SAMMI extension that connects to it. Events go one way only, from Casterlabs to SAMMI.
+
+### 1. Install the plugin on Casterlabs
+
+1. Download [`original-caffeinated-sammi-bridge-1.0.0.jar`](casterlabsPlugin/original-caffeinated-sammi-bridge-1.0.0.jar).
+2. In Casterlabs Caffeinated, go to **Settings > Plugins** and click **Open Plugins Folder**.
+3. Copy the `.jar` file into that folder.
+4. Back in **Settings > Plugins**, click **Load** next to the file. If it isn't in the list, restart Casterlabs.
+
+### 2. Install the extension on SAMMI
+
+1. Download [`Casterlabs Caffeinated.sef`](extensions/Casterlabs%20Caffeinated.sef).
+2. In SAMMI Core, open the Bridge menu, choose **Install an Extension** and select the file.
+3. Reload the Bridge.
+4. Open the **Casterlabs Caffeinated** tab in the Bridge. The status must be **Connected**. If Casterlabs is closed, it tries again every 5 seconds.
+
+### 3. Create the command on Casterlabs
+
+1. Go to **Chat Bot > Commands** and click **Create another command**.
+2. Set the sentence to: When someone from **TikTok** (or **Any Platform**) **runs** !`yourcommand`, **execute**. You can also use **says the words** or **sends a message** instead of **runs**.
+3. Paste this code in the box and change `myEvent` to the name you want:
+
+    ```js
+    Plugins.callServiceMethod(
+        "com.sammi.caffeinated.bridge",
+        "sammi",
+        "sendEvent",
+        [
+            "myEvent",
+            JSON.stringify({
+                username: event.sender.username,
+                platform: event.sender.platform,
+                text: rawArgs,
+                payload: event
+            })
+        ]
+    );
+    ```
+
+`rawArgs` is what the person wrote after the command, and `payload` has the complete event.
+
+### 4. Create the button on SAMMI
+
+1. Create a button and add an **Extension Trigger** with this text. The name must be the same one used in the code:
+
+    ```
+    Casterlabs Caffeinated: myEvent
+    ```
+
+2. The trigger receives `type`, with the event name, and `data`, with the fields you sent, such as `username` and `text`.
+
+Keep Casterlabs Caffeinated and the SAMMI Bridge open for it to work.
+
+### If it stays Disconnected
+
+- Check that the plugin is loaded in **Settings > Plugins**.
+- The address is `ws://127.0.0.1:7373/sammi-bridge`. The plugin reads it from `sammi-bridge.properties`, in the plugins folder. The extension always uses port 7373, so keep the same port there.
+- If you installed an older version of the extension, install the current one again.
