@@ -7,7 +7,7 @@ Consider supporting this work following my social pages:
 - Kick: https://kick.com/jzturrini
 - Twitch: https://twitch.tv/jzturrini
 - Twitter: https://twitter.com/JzTurrini
-- Tiktok: https://tiktok.com/JzTurrini
+- Tiktok: https://tiktok.com/@JzTurrini
 
 All Extensions and Decks Available here are Free to Use. If you want to donate anything to support me, you can use this link here: https://streamlabs.com/jzturrini348/tip
 
@@ -102,6 +102,8 @@ Tips:
 
 ## Simple TTS
 
+**Important:** this version only speaks inside [Sammi Bridge Evolution](#sammi-bridge-evolution). It doesn't work with the Bridge open in a regular browser.
+
 - **Simple TTS**
     - Use this command to read a text out loud with the selected voice and speed.
 - **Simple TTS With Callback**
@@ -110,6 +112,20 @@ Tips:
     - This command estimates the time it will take to read a given text aloud at a specified speed. The estimated time is returned in milliseconds and can be saved to a variable.
 - **Simple TTS Actions**
     - This command allows you to perform specific actions related to the text-to-speech functionality, such as stopping the current speech or refreshing the page.
+
+### Adding better voices
+
+Simple TTS uses the SAPI5 voices installed on your computer. Windows usually comes with at least one for its language, so try it first: open the **Simple TTS** tab in the Bridge, choose a voice and click **Test Voice**.
+
+For natural voices, such as Francisca and Antonio (pt-BR), you can use [NaturalVoiceSAPIAdapter](https://github.com/gexgd0419/NaturalVoiceSAPIAdapter), a free program by another developer:
+
+1. Download the zip from its [Releases](https://github.com/gexgd0419/NaturalVoiceSAPIAdapter/releases) page and extract it to a permanent folder. Don't move or rename that folder after installing.
+2. Run `Installer.exe` and install the **64-bit** version. It asks for administrator permission.
+3. Keep the Microsoft Edge online voices enabled. This is the easiest option, but it needs internet and can be slower. If your language is missing, add it in **Included languages**.
+4. To use voices without internet on Windows 11, go to **Settings > Accessibility > Narrator** and use **Add natural voices**. HD voices may not work.
+5. Close the installer, then exit Sammi Bridge Evolution from the tray menu and open it again. The new voices appear in the list.
+
+If a Narrator voice doesn't appear, the adapter's [wiki](https://github.com/gexgd0419/NaturalVoiceSAPIAdapter/wiki/Narrator-natural-voice-download-links) explains how to use older versions of the voices from a folder. This adapter is not made by Microsoft and can stop working after a Windows update.
 
 If you find any bug or want to ask for a new feature/change, please open a ticket here on github.
 
