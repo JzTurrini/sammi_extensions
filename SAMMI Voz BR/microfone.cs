@@ -151,7 +151,7 @@ public class Escuta
             tempo += 0.02;
             pico = Math.Max(nivel, pico * 0.993);        // cai pela metade em 2 s
             fundo = Math.Max(1, Math.Min(nivel, fundo * 1.002)); // sobe devagar, para seguir jogo e música
-            bool voz = nivel > Math.Max(60, Math.Max(pico * 0.2, fundo * 3));
+            bool voz = nivel > Math.Max(12, Math.Max(pico * 0.2, fundo * 3));
             atual.Add(q);
             if (voz) { comVoz++; semVoz = 0; if (comVoz >= 3) falando = true; }
             else { semVoz++; if (!falando) comVoz = 0; }
@@ -166,10 +166,25 @@ public class Escuta
         {
             var audio = new byte[(atual.Count + 40) * Quadro]; // silêncio no fim, para o motor responder logo
             for (int i = 0; i < atual.Count; i++) Buffer.BlockCopy(atual[i], 0, audio, i * Quadro, Quadro);
+            Aumentar(audio);
             fila.Enqueue(new Fala { Audio = audio, Fim = tempo, Geracao = geracao });
             Avisar(); Monitor.PulseAll(fila);
         }
         atual.Clear(); falando = descartar = false; comVoz = semVoz = 0;
+    }
+
+    // O motor quase não reconhece fala baixa
+    static void Aumentar(byte[] audio)
+    {
+        int maior = 1;
+        for (int i = 0; i < audio.Length; i += 2) maior = Math.Max(maior, Math.Abs((int)BitConverter.ToInt16(audio, i)));
+        double ganho = Math.Min(40, 20000.0 / maior);
+        if (ganho <= 1) return;
+        for (int i = 0; i < audio.Length; i += 2)
+        {
+            short v = (short)(BitConverter.ToInt16(audio, i) * ganho);
+            audio[i] = (byte)v; audio[i + 1] = (byte)(v >> 8);
+        }
     }
 
     public Fala Proxima(int espera)
