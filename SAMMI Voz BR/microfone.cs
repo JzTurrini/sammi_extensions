@@ -111,6 +111,11 @@ public class Escuta
     public volatile bool Parou, Encerrar;
 
     public Escuta(bool avisar) { this.avisar = avisar; }
+
+    // Hora do próprio Windows: o .NET Framework erra em 1 hora no fuso da Colúmbia Britânica
+    [DllImport("kernel32.dll")] static extern void GetLocalTime([Out] short[] hora);
+    public static string Hora() { var h = new short[8]; GetLocalTime(h); return string.Format("{0:00}:{1:00}:{2:00}", h[4], h[5], h[6]); }
+
     public int Geracao { get { lock (fila) return geracao; } }
 
     public void Iniciar(Stream audio)

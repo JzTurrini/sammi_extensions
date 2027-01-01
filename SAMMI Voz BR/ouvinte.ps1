@@ -110,13 +110,13 @@ $entrada = New-Object Microfone $id
 function Write-Log($frase, $pct, $resultado, $erro) {
     if (-not $Servico) {
         $fim = switch ($resultado) { sent { '' } low { '  (ignorado)' } none { '  (não combinou)' } error { "  falha ao enviar ao SAMMI: $erro" } }
-        Write-Host ('{0:HH:mm:ss}  {1}  {2}%{3}' -f (Get-Date), $frase, $pct, $fim); return
+        Write-Host ('{0}  {1}  {2}%{3}' -f [Escuta]::Hora(), $frase, $pct, $fim); return
     }
     $nomes = @(if ($resultado -eq 'sent' -and $botoes) { foreach ($b in $botoes[$frase]) {
         $ligado = try { (Invoke-RestMethod "http://$($cfg.ipv4):$($cfg.port)/api?request=getDeckStatus&deckID=$($b.deck)" -Headers $cabecalho -TimeoutSec 2).data } catch { 1 }
         $b.nome + $(if ($ligado -eq 0) { ' (deck desligado)' })
     } })
-    [Console]::WriteLine((@{ action = 'voiceLog'; time = (Get-Date -Format HH:mm:ss); phrase = $frase; confidence = $pct; minimum = $Confianca
+    [Console]::WriteLine((@{ action = 'voiceLog'; time = [Escuta]::Hora(); phrase = $frase; confidence = $pct; minimum = $Confianca
         result = $resultado; buttons = $nomes; error = "$erro" } | ConvertTo-Json -Compress))
 }
 function Show-Estado {
