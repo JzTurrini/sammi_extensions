@@ -5,8 +5,10 @@ param([int]$Confianca = 60, [string]$Teste, [string[]]$Frases, [string]$Microfon
 $ErrorActionPreference = 'Stop'
 if ($Servico) {
     [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
-    trap { [Console]::WriteLine("Erro: $_"); exit 1 }
+    # A pasta do launcher tem o System.dll do .NET 10, que o Add-Type usaria no lugar do certo
+    [Environment]::CurrentDirectory = $PSScriptRoot
 }
+trap { if ($Servico) { [Console]::WriteLine("Erro: $_"); exit 1 }; break }
 $sammi = Split-Path $PSScriptRoot
 Add-Type -Path 'C:\Program Files\Microsoft SDKs\Speech\v11.0\Assembly\Microsoft.Speech.dll'
 
