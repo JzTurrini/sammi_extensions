@@ -27,6 +27,8 @@ namespace SammiBridgeEvolution
         private readonly ToolStripMenuItem microphoneMenu = new ToolStripMenuItem("Microphone");
 
         private readonly List<string> voiceLog = new List<string>(); // JSON entries, so the window can be opened later
+        private const string EmptyVoiceQueue = "{\"action\":\"voiceQueue\",\"count\":0}";
+        private string voiceQueue = EmptyVoiceQueue; // last count sent by the listener
         private Form? voiceLogWindow;
         private WebView2? voiceLogView;
 
@@ -262,6 +264,7 @@ namespace SammiBridgeEvolution
             }
 
             voiceStatus.Text = "Voice: starting...";
+            SetVoiceQueue(EmptyVoiceQueue);
             Process current = voiceProcess = Process.Start(startInfo)!;
             current.OutputDataReceived += (s, e) =>
             {
@@ -271,6 +274,7 @@ namespace SammiBridgeEvolution
                     if (voiceProcess != current) return;
                     // A line of JSON is a log entry; anything else is the status
                     if (!e.Data.StartsWith('{')) { voiceStatus.Text = "Voice: " + e.Data.Trim(); return; }
+                    if (e.Data.StartsWith("{\"action\":\"voiceQueue\"")) { SetVoiceQueue(e.Data); return; }
                     voiceLog.Add(e.Data);
                     if (voiceLog.Count > 200) voiceLog.RemoveAt(0);
                     voiceLogView?.CoreWebView2?.PostWebMessageAsJson(e.Data);
@@ -278,6 +282,19 @@ namespace SammiBridgeEvolution
             };
             current.BeginOutputReadLine();
             _ = RetryVoiceWhenItStopsAsync(current);
+        }
+
+        private void SetVoiceQueue(string message)
+        {
+            voiceQueue = message;
+            voiceLogView?.CoreWebView2?.PostWebMessageAsJson(message);
+        }
+
+        private void ClearVoiceLog()
+        {
+            voiceLog.Clear();
+            try { voiceProcess?.StandardInput.WriteLine("clear"); }
+            catch (IOException) { } // the listener just stopped, so its queue is gone too
         }
 
         private void PostVoiceStatus() =>
@@ -306,8 +323,9 @@ namespace SammiBridgeEvolution
                 await view.EnsureCoreWebView2Async(webView.CoreWebView2.Environment);
                 view.CoreWebView2.WebMessageReceived += (s, e) =>
                 {
-                    if (e.TryGetWebMessageAsString() == "clear") { voiceLog.Clear(); return; }
+                    if (e.TryGetWebMessageAsString() == "clear") { ClearVoiceLog(); return; }
                     PostVoiceStatus();
+                    SetVoiceQueue(voiceQueue);
                     foreach (string entry in voiceLog) view.CoreWebView2.PostWebMessageAsJson(entry);
                 };
                 using var page = new StreamReader(typeof(Form1).Assembly.GetManifestResourceStream("VoiceLog.html")!);

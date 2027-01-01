@@ -24,7 +24,8 @@
     <strong id="status" role="status"></strong>
     <div class="bar">
         <label><input type="checkbox" id="showNone" checked> Mostrar falas que não combinaram com nenhuma frase</label>
-        <button type="button" id="clear">Limpar</button>
+        <button type="button" id="clear">Limpar registro e fila</button>
+        <span>Falas aguardando análise: <strong id="queue">0</strong></span>
     </div>
     <div class="scroll">
         <table>
@@ -60,6 +61,7 @@
 
         webview.addEventListener('message', ({ data }) => {
             if (data.action === 'voiceStatus') document.getElementById('status').textContent = data.text;
+            if (data.action === 'voiceQueue') document.getElementById('queue').textContent = data.count;
             if (data.action === 'voiceLog') addRow(data);
         });
         showNone.addEventListener('change', () => document.body.classList.toggle('hideNone', !showNone.checked));

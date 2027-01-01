@@ -5,8 +5,7 @@ param([int]$Confianca = 60, [string]$Teste, [string[]]$Frases, [string]$Microfon
 $ErrorActionPreference = 'Stop'
 if ($Servico) {
     [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
-    $fim = (New-Object IO.StreamReader ([Console]::OpenStandardInput())).ReadLineAsync() # termina quando o launcher fecha ou cai
-    trap { Write-Host "Erro: $_"; exit 1 }
+    trap { [Console]::WriteLine("Erro: $_"); exit 1 }
 }
 $sammi = Split-Path $PSScriptRoot
 Add-Type -Path 'C:\Program Files\Microsoft SDKs\Speech\v11.0\Assembly\Microsoft.Speech.dll'
@@ -64,17 +63,35 @@ Set-Frases $lista
 # Fala que não combinou com nada: Recognize() só devolve nulo, o detalhe vem por este evento
 Register-ObjectEvent $motor SpeechRecognitionRejected -SourceIdentifier rejeitada
 
+Add-Type -TypeDefinition (Get-Content "$PSScriptRoot\microfone.cs" -Raw -Encoding UTF8)
+$formato = New-Object Microsoft.Speech.AudioFormat.SpeechAudioFormatInfo 16000, 'Sixteen', 'Mono'
+$escuta = New-Object Escuta ([bool]$Servico)
+# Analisa uma fala já separada; devolve o que combinou e o que foi rejeitado
+function Read-Fala($fala) {
+    $motor.SetInputToAudioStream((New-Object IO.MemoryStream (, $fala.Audio)), $formato)
+    try { while ($true) {
+        $r = $motor.Recognize([TimeSpan]::FromSeconds(2))
+        foreach ($evento in @(Get-Event -SourceIdentifier rejeitada -ErrorAction SilentlyContinue)) {
+            Remove-Event -EventIdentifier $evento.EventIdentifier
+            $x = $evento.SourceEventArgs.Result
+            if ($x.Text) { @{ texto = $x.Text; pct = [int]($x.Confidence * 100); combinou = $false } }
+        }
+        if ($r) { @{ texto = $r.Text; pct = [int]($r.Confidence * 100); combinou = $true } }
+    } } catch [InvalidOperationException] { } # fim do áudio desta fala
+}
+
 if ($Teste) {
-    $motor.SetInputToWaveFile($Teste)
-    # Recognize() devolve nulo a cada trecho rejeitado, então segue até o fim do áudio
-    try { while ($true) { $r = $motor.Recognize([TimeSpan]::FromSeconds(2)); if ($r) { '{0}|{1:N0}' -f $r.Text, ($r.Confidence * 100) } } } catch [InvalidOperationException] { }
+    $arquivo = [IO.File]::OpenRead($Teste); $arquivo.Position = 44
+    $escuta.Iniciar($arquivo)
+    while (($fala = $escuta.Proxima(5000)) -or -not $escuta.Parou) {
+        if ($fala) { Read-Fala $fala | Where-Object { $_.combinou } | ForEach-Object { '{0}|{1}|{2:N1}' -f $_.texto, $_.pct, $fala.Fim } }
+    }
     $motor.Dispose(); exit
 }
 
 if ((Send-Sammi 'SAMMI Voice Handshake 65479873').data -ne 'ok') { throw 'O SAMMI recusou a conexão. Confira a senha da API local.' }
 
 # O microfone escolhido fica salvo em microfone.txt; pergunta de novo se ele não estiver conectado
-Add-Type -TypeDefinition (Get-Content "$PSScriptRoot\microfone.cs" -Raw -Encoding UTF8)
 $salvo = "$PSScriptRoot\microfone.txt"
 $mics = [Microfone]::Listar()
 if (-not $Microfone -and -not $TrocarMicrofone -and (Test-Path $salvo)) { $Microfone = (Get-Content $salvo -Raw -Encoding UTF8).Trim() }
@@ -87,9 +104,7 @@ if ($id -lt 0) {
     $id = $n - 1
     Set-Content $salvo $mics[$id] -Encoding UTF8
 }
-$formato = New-Object Microsoft.Speech.AudioFormat.SpeechAudioFormatInfo 16000, 'Sixteen', 'Mono'
 $entrada = New-Object Microfone $id
-$motor.SetInputToAudioStream($entrada, $formato)
 function Write-Log($frase, $pct, $resultado, $erro) {
     if (-not $Servico) {
         $fim = switch ($resultado) { sent { '' } low { '  (ignorado)' } none { '  (não combinou)' } error { "  falha ao enviar ao SAMMI: $erro" } }
@@ -99,33 +114,33 @@ function Write-Log($frase, $pct, $resultado, $erro) {
         $ligado = try { (Invoke-RestMethod "http://$($cfg.ipv4):$($cfg.port)/api?request=getDeckStatus&deckID=$($b.deck)" -Headers $cabecalho -TimeoutSec 2).data } catch { 1 }
         $b.nome + $(if ($ligado -eq 0) { ' (deck desligado)' })
     } })
-    Write-Host (@{ action = 'voiceLog'; time = (Get-Date -Format HH:mm:ss); phrase = $frase; confidence = $pct; minimum = $Confianca
-        result = $resultado; buttons = $nomes; error = "$erro" } | ConvertTo-Json -Compress)
+    [Console]::WriteLine((@{ action = 'voiceLog'; time = (Get-Date -Format HH:mm:ss); phrase = $frase; confidence = $pct; minimum = $Confianca
+        result = $resultado; buttons = $nomes; error = "$erro" } | ConvertTo-Json -Compress))
 }
 function Show-Estado {
-    if ($Servico) { Write-Host "Ouvindo $($lista.Count) frase(s)"; return }
+    if ($Servico) { [Console]::WriteLine("Ouvindo $($lista.Count) frase(s)"); return }
     Write-Host "Ouvindo: $($mics[$id]) (confiança mínima $Confianca%). Feche esta janela para parar.`n" -ForegroundColor Green
     $lista | ForEach-Object { Write-Host "  - $_" }
 }
 Show-Estado
-try { while (-not ($Servico -and $fim.IsCompleted)) {
+if ($Servico) { $escuta.OuvirComandos((New-Object IO.StreamReader ([Console]::OpenStandardInput()))) }
+$escuta.Iniciar($entrada)
+try { while (-not $escuta.Encerrar) {
     if ((Get-Versao) -ne $versao) { # o SAMMI salvou os decks
         try {
             $nova = Get-Versao; $f = @(Get-Frases); $versao = $nova
             if (($f -join "`n") -cne ($lista -join "`n")) { $lista = $f; Set-Frases $lista; Show-Estado }
         } catch { } # arquivo ainda sendo gravado: tenta na próxima volta
     }
-    if (-not $lista) { Start-Sleep 1; continue }
-    try { $r = $motor.Recognize([TimeSpan]::FromSeconds(2)) } catch [InvalidOperationException] { throw 'o microfone parou de enviar áudio' }
-    foreach ($evento in @(Get-Event -SourceIdentifier rejeitada -ErrorAction SilentlyContinue)) {
-        Remove-Event -EventIdentifier $evento.EventIdentifier
-        $x = $evento.SourceEventArgs.Result
-        if ($x.Text) { Write-Log $x.Text ([int]($x.Confidence * 100)) 'none' }
+    $fala = $escuta.Proxima(500)
+    if (-not $fala) { if ($escuta.Parou -and -not $escuta.Encerrar) { throw 'o microfone parou de enviar áudio' }; continue }
+    if (-not $lista) { continue }
+    foreach ($x in @(Read-Fala $fala)) {
+        if ($fala.Geracao -ne $escuta.Geracao) { break } # a fila foi limpa durante a análise
+        if (-not $x.combinou) { Write-Log $x.texto $x.pct 'none'; continue }
+        if ($x.pct -lt $Confianca) { Write-Log $x.texto $x.pct 'low'; continue }
+        $erro = $null
+        try { [void](Send-Sammi $x.texto) } catch { $erro = $_ }
+        Write-Log $x.texto $x.pct $(if ($erro) { 'error' } else { 'sent' }) $erro
     }
-    if (-not $r) { continue }
-    $pct = [int]($r.Confidence * 100)
-    if ($pct -lt $Confianca) { Write-Log $r.Text $pct 'low'; continue }
-    $erro = $null
-    try { [void](Send-Sammi $r.Text) } catch { $erro = $_ }
-    Write-Log $r.Text $pct $(if ($erro) { 'error' } else { 'sent' }) $erro
 } } finally { $entrada.Dispose(); $motor.Dispose() }

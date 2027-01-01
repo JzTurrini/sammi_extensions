@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 // Entrega ao reconhecedor o áudio do microfone escolhido (o Microsoft.Speech só abre o padrão do Windows).
 public class Microfone : Stream
@@ -92,4 +93,96 @@ public class Microfone : Stream
     public override void SetLength(long v) { }
     public override void Write(byte[] b, int o, int c) { }
     public override void Flush() { }
+}
+
+public class Fala { public byte[] Audio; public double Fim; public int Geracao; }
+
+// Separa as falas pelas pausas e guarda em fila. O motor sozinho só fecha uma fala no silêncio total:
+// com som de fundo ele chegava a segurar 30 s de áudio antes de responder.
+public class Escuta
+{
+    const int Quadro = 640, Pausa = 15, Maximo = 250, Antes = 15, Minimo = 8; // quadros de 20 ms
+    readonly Queue<Fala> fila = new Queue<Fala>();
+    readonly List<byte[]> atual = new List<byte[]>();
+    readonly bool avisar;
+    double pico, fundo = 100, tempo;
+    int comVoz, semVoz, analisando, geracao;
+    bool falando, descartar;
+    public volatile bool Parou, Encerrar;
+
+    public Escuta(bool avisar) { this.avisar = avisar; }
+    public int Geracao { get { lock (fila) return geracao; } }
+
+    public void Iniciar(Stream audio)
+    {
+        new Thread(() =>
+        {
+            var q = new byte[Quadro];
+            try { while (audio.Read(q, 0, Quadro) == Quadro) { Entregar(q); q = new byte[Quadro]; } } catch (IOException) { }
+            lock (fila) { Parou = true; Fechar(); Monitor.PulseAll(fila); }
+        }) { IsBackground = true, Priority = ThreadPriority.AboveNormal }.Start();
+    }
+
+    // Entrada padrão: "clear" esvazia a fila; o fim dela indica que o launcher fechou
+    public void OuvirComandos(TextReader entrada)
+    {
+        new Thread(() =>
+        {
+            string linha;
+            while ((linha = entrada.ReadLine()) != null) if (linha.EndsWith("clear")) Limpar();
+            lock (fila) { Encerrar = true; Monitor.PulseAll(fila); }
+        }) { IsBackground = true }.Start();
+    }
+
+    void Entregar(byte[] q)
+    {
+        double media = 0, soma = 0;
+        for (int i = 0; i < Quadro; i += 2) media += BitConverter.ToInt16(q, i);
+        media /= Quadro / 2;
+        for (int i = 0; i < Quadro; i += 2) { double v = BitConverter.ToInt16(q, i) - media; soma += v * v; }
+        double nivel = Math.Sqrt(soma / (Quadro / 2));
+        lock (fila)
+        {
+            tempo += 0.02;
+            pico = Math.Max(nivel, pico * 0.993);        // cai pela metade em 2 s
+            fundo = Math.Max(1, Math.Min(nivel, fundo * 1.002)); // sobe devagar, para seguir jogo e música
+            bool voz = nivel > Math.Max(60, Math.Max(pico * 0.2, fundo * 3));
+            atual.Add(q);
+            if (voz) { comVoz++; semVoz = 0; if (comVoz >= 3) falando = true; }
+            else { semVoz++; if (!falando) comVoz = 0; }
+            if (!falando) { if (atual.Count > Antes) atual.RemoveAt(0); }
+            else if (semVoz >= Pausa || atual.Count >= Maximo) Fechar();
+        }
+    }
+
+    void Fechar()
+    {
+        if (falando && !descartar && comVoz >= Minimo)
+        {
+            var audio = new byte[(atual.Count + 40) * Quadro]; // silêncio no fim, para o motor responder logo
+            for (int i = 0; i < atual.Count; i++) Buffer.BlockCopy(atual[i], 0, audio, i * Quadro, Quadro);
+            fila.Enqueue(new Fala { Audio = audio, Fim = tempo, Geracao = geracao });
+            Avisar(); Monitor.PulseAll(fila);
+        }
+        atual.Clear(); falando = descartar = false; comVoz = semVoz = 0;
+    }
+
+    public Fala Proxima(int espera)
+    {
+        lock (fila)
+        {
+            if (analisando > 0) { analisando = 0; Avisar(); }
+            if (fila.Count == 0 && !Parou && !Encerrar) Monitor.Wait(fila, espera);
+            if (fila.Count == 0) return null;
+            analisando = 1;
+            return fila.Dequeue();
+        }
+    }
+
+    public void Limpar()
+    {
+        lock (fila) { fila.Clear(); geracao++; analisando = 0; descartar = falando; Avisar(); }
+    }
+
+    void Avisar() { if (avisar) Console.WriteLine("{\"action\":\"voiceQueue\",\"count\":" + (fila.Count + analisando) + "}"); }
 }

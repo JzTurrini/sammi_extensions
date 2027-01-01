@@ -55,7 +55,7 @@ Closing the window only hides it. Right-click the icon near the clock to see:
 - **Show Fullscreen** / **Hide to Tray**
 - **Voice Control:** turns voice control on or off. It is always on when the program starts.
 - **Microphone:** the microphone used for voice control.
-- **Voice Logs:** opens the log window.
+- **Voice Logs:** opens the log window. It shows how many phrases are waiting to be analyzed, and **Limpar registro e fila** clears the log and discards the waiting phrases.
 - **Exit:** closes the program for real.
 
 ### Voice control (Brazilian Portuguese)
@@ -66,7 +66,7 @@ It replaces the SAMMI Voice app, so don't run both. The rest of the program work
     1. [Speech Platform Runtime 11](https://www.microsoft.com/en-us/download/details.aspx?id=27225): the page has two files with the same name. Use the one that installs the **x64** version.
     2. [Speech Platform SDK 11](https://www.microsoft.com/en-us/download/details.aspx?id=27226): `x64_MicrosoftSpeechPlatformSDK.msi`
     3. [Runtime Languages 11](https://www.microsoft.com/en-us/download/details.aspx?id=27224): `MSSpeech_SR_pt-BR_TELE.msi`
-2. Copy the `SAMMI Voz BR` folder from this repository into your SAMMI Core folder, next to the `bridge` folder.
+2. Copy the `SAMMI Voz BR` folder from this repository into your SAMMI Core folder, next to the `bridge` folder. When you update the program, update this folder too.
 3. In SAMMI Core, keep the local API server on. The default port is 9450. If you use another port or a password, set the same values in the SAMMI Voice app settings, because they are read from there.
 4. Open Sammi Bridge Evolution and choose your microphone in the tray menu.
 5. In SAMMI, add a **SAMMI Voice** trigger with your phrase to a button and save the deck. New phrases work in a few seconds, without restarting.
